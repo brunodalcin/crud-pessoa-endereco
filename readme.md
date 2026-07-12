@@ -6,25 +6,31 @@ Projeto Delphi/VCL com API REST em Delphi, PostgreSQL, CRUD de pessoa/endereco, 
 
 - Windows 64 bits
 - Delphi com suporte aos projetos `.dproj`
-- PostgreSQL 13 ou superior
+- Docker Desktop
 
-## Banco de Dados
+## Banco de Dados com Docker
 
-Crie o banco no PostgreSQL:
+O banco de dados PostgreSQL e iniciado via Docker Compose.
 
-```sql
-CREATE DATABASE crud_pessoa_endereco;
+Para subir o banco localmente, execute:
+
+```bash
+docker compose up -d
 ```
 
-Depois execute os scripts nesta ordem:
+O container cria automaticamente o banco `crud_pessoa_endereco` com as credenciais definidas no `docker-compose.yaml`.
 
-```text
-database/postgres/001_schema.sql
-database/postgres/002_seed.sql
+Os scripts em `database/postgres/` sao executados automaticamente na primeira inicializacao do volume do PostgreSQL:
+
+- `001_schema.sql`
+- `002_seed.sql`
+
+Se precisar recriar o banco do zero e rodar novamente os scripts de inicializacao:
+
+```bash
+docker compose down -v
+docker compose up -d
 ```
-
-O script `001_schema.sql` cria as tabelas `pessoa`, `endereco` e `endereco_integracao`.
-O script `002_seed.sql` cria dados iniciais para teste.
 
 ## Configuracao da API
 
@@ -33,7 +39,7 @@ Arquivo: `server/config.ini`
 ```ini
 [database]
 host=localhost
-port=5432
+port=5434
 database=crud_pessoa_endereco
 user=postgres
 password=postgres
@@ -44,7 +50,7 @@ port=9000
 base_path=/api
 ```
 
-Os valores estao preenchidos para teste local. Ajuste `user` e `password` caso seu PostgreSQL use outras credenciais.
+Os valores estao preenchidos para teste local. Como o PostgreSQL roda via Docker, a API acessa a porta publicada no host `5434`.
 
 ## DLLs do PostgreSQL
 

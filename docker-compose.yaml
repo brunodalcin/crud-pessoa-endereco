@@ -1,0 +1,17 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: crud-pessoa-endereco-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: crud_pessoa_endereco
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/postgres:/docker-entrypoint-initdb.d:ro
+
+volumes:
+  postgres_data:

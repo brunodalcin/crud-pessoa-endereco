@@ -66,13 +66,13 @@ begin
   FDB := TInfraDB.Create(FConfig);
   FDB.Open;
   FPessoaRepository := TPessoaRepository.Create(FDB.Connection);
+  FViaCepService := TViaCepService.Create;
 
-  //inicializar singleton http
-  FHttpClient := THTTPClient.Create;
-  FHttpClient.ConnectionTimeout := 15000;
-  FHttpClient.ResponseTimeout := 30000;
+//  FHttpClient := THTTPClient.Create;
+//  FHttpClient.ConnectionTimeout := 15000;
+//  FHttpClient.ResponseTimeout := 30000;
 
-  FViaCepService := TViaCepService.Create(FHttpClient);
+//  FViaCepService := TViaCepService.Create(FHttpClient);
 
 end;
 

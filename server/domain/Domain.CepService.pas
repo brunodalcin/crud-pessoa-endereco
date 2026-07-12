@@ -155,21 +155,22 @@ begin
           LEndereco: TEnderecoDTO;
           LDB: TInfraDB;
           LRepo: TPessoaRepository;
-          LHttp: THTTPClient;
+//          LHttp: THTTPClient;
           LViaCep: TViaCepService;
           LIntegracao: TEnderecoIntegracaoDTO;
           LIntegracaoCache: TEnderecoIntegracaoDTO;
           LCepNormalizado: string;
         begin
           LDB := TInfraDB.Create(TAppContext.Config);
-          LHttp := THTTPClient.Create;
+//          LHttp := THTTPClient.Create;
           try
-            LHttp.ConnectionTimeout := 15000;
-            LHttp.ResponseTimeout := 45000;
+//            LHttp.ConnectionTimeout := 15000;
+//            LHttp.ResponseTimeout := 45000;
             LDB.Open;
             LRepo := TPessoaRepository.Create(LDB.Connection);
             try
-              LViaCep := TViaCepService.Create(LHttp);
+//              LViaCep := TViaCepService.Create(LHttp);
+              LViaCep := TViaCepService.Create;
               try
                 while True do
                 begin
@@ -240,7 +241,7 @@ begin
               LRepo.Free;
             end;
           finally
-            LHttp.Free;
+//            LHttp.Free;
             LDB.Free;
           end;
         end));
