@@ -16,8 +16,11 @@ const CONTENT_SECURITY_POLICY = [
   "form-action 'none'",
 ].join('; ');
 
+/** Includes the version: in development, the sources in src/renderer/api are served too. */
+const API_PREFIX = '/api/v1/';
+
 /** Writes to any path it is given, so only the main process may call it. */
-export const BACKUP_PATH = '/api/v1/database/backup';
+export const BACKUP_PATH = `${API_PREFIX}database/backup`;
 
 /** Must run before the application is ready. */
 export function registerScheme(): void {
@@ -27,13 +30,13 @@ export function registerScheme(): void {
 }
 
 /**
- * Serves the interface and forwards /api to the engine from one origin. The
+ * Serves the interface and forwards API calls to the engine from one origin. The
  * page needs no CORS and never sees the engine's address or token.
  */
 export function serveApp(rendererDir: string, currentEngine: () => Engine | undefined, devServer?: string): void {
   protocol.handle(SCHEME, (request) => {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/')) return forward(request, url, currentEngine());
+    if (url.pathname.startsWith(API_PREFIX)) return forward(request, url, currentEngine());
     if (devServer) return net.fetch(devServer + url.pathname + url.search);
     return serveFile(rendererDir, url.pathname);
   });

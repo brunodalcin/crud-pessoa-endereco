@@ -13,6 +13,10 @@ if (process.env.CADASTRO_DATA_DIR) app.setPath('userData', process.env.CADASTRO_
 const dataDir = app.getPath('userData');
 const database = path.join(dataDir, 'cadastro.db');
 
+// The interface is in Portuguese whatever the system language is, and native
+// controls such as the date picker have to agree with it.
+app.commandLine.appendSwitch('lang', 'pt-BR');
+
 let engine: Engine | undefined;
 let window: BrowserWindow | undefined;
 
@@ -36,6 +40,11 @@ if (app.requestSingleInstanceLock()) {
 }
 
 async function main(): Promise<void> {
+  // The spell checker downloads dictionaries as soon as it can, and this
+  // application only goes online to look CEPs up.
+  session.defaultSession.setSpellCheckerLanguages([]);
+  session.defaultSession.setSpellCheckerEnabled(false);
+
   mkdirSync(dataDir, { recursive: true });
   await startEngine();
   serveApp(path.join(app.getAppPath(), 'dist/renderer'), () => engine, developmentServer());
@@ -72,7 +81,7 @@ async function openWindow(): Promise<void> {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
-      spellcheck: false, // would download a dictionary: this application stays offline
+      spellcheck: false,
     },
   });
   window = created;

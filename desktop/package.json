@@ -80,6 +80,8 @@
     },
     "linux": {
       "target": "dir"
-    }
-  }
+    },
+    "publish": null
+  },
+  "repository": "github:brunodalcin/crud-pessoa-endereco"
 }
