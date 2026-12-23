@@ -24,7 +24,7 @@ import (
 
 const (
 	columns       = 5
-	batchSize     = 500
+	batchSize     = 2000
 	maxLineLength = 1 << 20
 )
 
