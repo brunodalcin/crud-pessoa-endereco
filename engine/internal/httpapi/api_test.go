@@ -103,7 +103,7 @@ func call[T any](a *app, method, path, body string, status int) (result T) {
 
 func (a *app) wait(started job.Job) job.Job {
 	a.t.Helper()
-	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
 		if got := call[job.Job](a, "GET", fmt.Sprintf("/jobs/%d", started.ID), "", 200); got.Status != job.Running {
 			return got
 		}

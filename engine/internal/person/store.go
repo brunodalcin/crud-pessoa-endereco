@@ -106,8 +106,12 @@ func (s *Store) List(ctx context.Context, filter Filter) (Page, error) {
 // Create stores a normalized input and returns the saved person.
 func (s *Store) Create(ctx context.Context, in Input) (Person, error) {
 	var id int64
-	err := s.db.Tx(ctx, func(tx *sql.Tx) (err error) {
-		id, err = Insert(ctx, tx, in)
+	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
+		inserter, err := NewInserter(ctx, tx)
+		if err != nil {
+			return err
+		}
+		id, err = inserter.Insert(ctx, in)
 		return err
 	})
 	if err != nil {
@@ -116,14 +120,34 @@ func (s *Store) Create(ctx context.Context, in Input) (Person, error) {
 	return s.Get(ctx, id)
 }
 
-// Insert adds one normalized person inside the caller's transaction. A
-// duplicate document returns ErrDuplicateDocument and leaves the transaction
-// usable, which lets an import skip the line and carry on.
-func Insert(ctx context.Context, tx *sql.Tx, in Input) (int64, error) {
-	result, err := tx.ExecContext(ctx, `
+// Inserter adds many people inside one transaction, compiling each statement
+// only once. It is done when the transaction ends.
+type Inserter struct {
+	person  *sql.Stmt
+	address addressWriter
+}
+
+// NewInserter prepares the statements in the caller's transaction.
+func NewInserter(ctx context.Context, tx *sql.Tx) (*Inserter, error) {
+	person, err := tx.PrepareContext(ctx, `
 		INSERT INTO persons (type, document, first_name, last_name, registered_on, search_name)
 		VALUES (?, ?, ?, ?, ?, ?)
-		ON CONFLICT (document) DO NOTHING`,
+		ON CONFLICT (document) DO NOTHING`)
+	if err != nil {
+		return nil, fmt.Errorf("prepare person: %w", err)
+	}
+	address, err := newAddressWriter(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	return &Inserter{person: person, address: address}, nil
+}
+
+// Insert adds one normalized person. A duplicate document returns
+// ErrDuplicateDocument and leaves the transaction usable, which lets an import
+// skip the line and carry on.
+func (i *Inserter) Insert(ctx context.Context, in Input) (int64, error) {
+	result, err := i.person.ExecContext(ctx,
 		in.Type, in.Document, in.FirstName, in.LastName, in.RegisteredOn, searchKey(in.FirstName+" "+in.LastName))
 	if err != nil {
 		return 0, fmt.Errorf("insert person: %w", err)
@@ -137,7 +161,7 @@ func Insert(ctx context.Context, tx *sql.Tx, in Input) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	return id, saveAddress(ctx, tx, id, in.Address)
+	return id, i.address.save(ctx, id, in.Address)
 }
 
 // Update replaces every editable field of a person.
@@ -162,7 +186,11 @@ func (s *Store) Update(ctx context.Context, id int64, in Input) (Person, error) 
 		if err := requireRow(result, err); err != nil {
 			return err
 		}
-		return saveAddress(ctx, tx, id, in.Address)
+		address, err := newAddressWriter(ctx, tx)
+		if err != nil {
+			return err
+		}
+		return address.save(ctx, id, in.Address)
 	})
 	if err != nil {
 		return Person{}, err
@@ -175,17 +203,33 @@ func (s *Store) Delete(ctx context.Context, id int64) error {
 	return requireRow(s.db.Write.ExecContext(ctx, "DELETE FROM persons WHERE id = ?", id))
 }
 
-func saveAddress(ctx context.Context, tx *sql.Tx, personID int64, address AddressInput) error {
-	if _, err := tx.ExecContext(ctx, "INSERT INTO postal_codes (code) VALUES (?) ON CONFLICT DO NOTHING",
-		address.PostalCode); err != nil {
-		return fmt.Errorf("register postal code: %w", err)
+type addressWriter struct {
+	postalCode *sql.Stmt
+	address    *sql.Stmt
+}
+
+func newAddressWriter(ctx context.Context, tx *sql.Tx) (addressWriter, error) {
+	postalCode, err := tx.PrepareContext(ctx, "INSERT INTO postal_codes (code) VALUES (?) ON CONFLICT DO NOTHING")
+	if err != nil {
+		return addressWriter{}, fmt.Errorf("prepare postal code: %w", err)
 	}
-	_, err := tx.ExecContext(ctx, `
+	address, err := tx.PrepareContext(ctx, `
 		INSERT INTO addresses (person_id, postal_code, number, complement, street, district)
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (person_id) DO UPDATE SET
 			postal_code = excluded.postal_code, number = excluded.number, complement = excluded.complement,
-			street = excluded.street, district = excluded.district`,
+			street = excluded.street, district = excluded.district`)
+	if err != nil {
+		return addressWriter{}, fmt.Errorf("prepare address: %w", err)
+	}
+	return addressWriter{postalCode: postalCode, address: address}, nil
+}
+
+func (w addressWriter) save(ctx context.Context, personID int64, address AddressInput) error {
+	if _, err := w.postalCode.ExecContext(ctx, address.PostalCode); err != nil {
+		return fmt.Errorf("register postal code: %w", err)
+	}
+	_, err := w.address.ExecContext(ctx,
 		personID, address.PostalCode, address.Number, address.Complement, address.Street, address.District)
 	if err != nil {
 		return fmt.Errorf("save address: %w", err)

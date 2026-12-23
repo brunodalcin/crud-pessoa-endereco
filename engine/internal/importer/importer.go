@@ -120,10 +120,14 @@ func parse(line int, text string, today time.Time) record {
 }
 
 func save(ctx context.Context, tx *sql.Tx, records []record) (job.Batch, error) {
+	inserter, err := person.NewInserter(ctx, tx)
+	if err != nil {
+		return job.Batch{}, err
+	}
 	batch := job.Batch{Processed: len(records)}
 	for _, item := range records {
 		if item.reason == "" {
-			_, err := person.Insert(ctx, tx, item.input)
+			_, err := inserter.Insert(ctx, item.input)
 			if err == nil {
 				batch.Succeeded++
 				continue

@@ -42,10 +42,12 @@ type Location struct {
 	Street   string `json:"street"`
 }
 
+var punctuation = strings.NewReplacer("-", "", ".", "", " ", "")
+
 // Normalize removes the usual punctuation and reports whether the result is an
 // eight-digit CEP.
 func Normalize(value string) (string, bool) {
-	code := strings.NewReplacer("-", "", ".", "", " ", "").Replace(strings.TrimSpace(value))
+	code := punctuation.Replace(strings.TrimSpace(value))
 	if len(code) != 8 {
 		return "", false
 	}

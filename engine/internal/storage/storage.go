@@ -34,7 +34,8 @@ type DB struct {
 
 // Open opens or creates the database at path and applies pending migrations.
 func Open(ctx context.Context, path string) (*DB, error) {
-	const pragmas = "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(normal)"
+	// The 32 MB cache holds the indexes of a large import, sparing disk access.
+	const pragmas = "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(normal)&_pragma=cache_size(-32000)"
 
 	write, err := sql.Open("sqlite", path+pragmas+"&_txlock=immediate")
 	if err != nil {
