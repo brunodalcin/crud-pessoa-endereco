@@ -13,6 +13,9 @@ import (
 	"github.com/brunodalcin/crud-pessoa-endereco/engine/internal/person"
 )
 
+// statusClientClosed is the usual code for a request its client gave up on.
+const statusClientClosed = 499
+
 // problem is an RFC 9457 error response. Title is ready to show to the user.
 type problem struct {
 	Status int                 `json:"status"`
@@ -27,7 +30,11 @@ func (p problem) Error() string { return p.Title }
 func handle(fn func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		err := fn(w, r)
-		if err == nil || errors.Is(err, context.Canceled) && r.Context().Err() != nil {
+		if err == nil {
+			return
+		}
+		if errors.Is(err, context.Canceled) && r.Context().Err() != nil {
+			w.WriteHeader(statusClientClosed) // nobody is listening: this is for the log
 			return
 		}
 		writeProblem(w, toProblem(r, err))
