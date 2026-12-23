@@ -1,55 +1,16 @@
-# Delphi build outputs
-Win32/
-Win64/
-
-# Keep PostgreSQL runtime DLLs used by FireDAC beside Api.exe
-!server/Win64/
-!server/Win64/Debug/
-!server/Win64/Debug/*.dll
-!server/Win64/Release/
-!server/Win64/Release/*.dll
-
-# Delphi generated files
-*.dcu
-*.dcuil
-*.dpc
-*.dproj.local
-*.groupproj.local
-*.identcache
-*.rsm
-*.map
-*.drc
-*.res
-*.local
-*.dsk
-*.cfg
-*.stat
-*.tgs
-*.tgw
-*.obj
-*.hpp
-*.lib
-*.a
-*.bpi
-*.bpl
+node_modules/
+dist/
+out/
+release/
+coverage/
+test-results/
+playwright-report/
+*.db
+*.db-wal
+*.db-shm
 *.exe
-
-# Runtime binaries outside the approved FireDAC DLL output folder
-*.dll
-!server/Win64/Debug/*.dll
-!server/Win64/Release/*.dll
-
-# Delphi history/recovery
-__history/
-__recovery/
-
-# Backup files
-*.*~
-
-# OS/editor files
-Thumbs.db
-desktop.ini
+*.log
 .DS_Store
-*.sap
-*.psafe
-*.mpt
+Thumbs.db
+.vscode/
+.idea/

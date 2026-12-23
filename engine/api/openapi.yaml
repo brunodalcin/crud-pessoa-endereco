@@ -1,0 +1,388 @@
+openapi: 3.1.0
+info:
+  title: Cadastro Local engine
+  version: 1.0.0
+  license: { name: MIT, identifier: MIT }
+  description: >
+    Local API between the desktop application and the engine. It listens on
+    127.0.0.1, on a random port, and every request needs the token created for
+    that session. Error titles are in Portuguese, ready to show to the user.
+servers:
+  - url: http://127.0.0.1:{port}
+    variables: { port: { default: '8080' } }
+security:
+  - token: []
+tags:
+  - { name: persons, description: Registered people and their address }
+  - { name: postal-codes, description: CEP lookups }
+  - { name: jobs, description: 'Background tasks: imports and CEP lookups in bulk' }
+  - { name: database, description: The SQLite file }
+
+paths:
+  /api/v1/persons:
+    get:
+      operationId: listPersons
+      tags: [persons]
+      summary: List people, filtered, sorted and paginated
+      parameters:
+        - { name: search, in: query, schema: { type: string }, description: Part of the name (any case or accent) or of the document }
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/PersonType' } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/PostalCodeStatus' } }
+        - { name: state, in: query, schema: { type: string, example: SP } }
+        - { name: sort, in: query, schema: { type: string, enum: [name, registeredOn] }, description: Newest first when omitted }
+        - { name: order, in: query, schema: { type: string, enum: [asc, desc], default: asc } }
+        - { $ref: '#/components/parameters/Page' }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 25 } }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageInfo'
+                  - type: object
+                    required: [items]
+                    properties: { items: { type: array, items: { $ref: '#/components/schemas/Person' } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createPerson
+      tags: [persons]
+      summary: Register a person
+      requestBody: { $ref: '#/components/requestBodies/Person' }
+      responses:
+        '201':
+          description: Registered
+          headers: { Location: { schema: { type: string } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/Person' } } }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /api/v1/persons/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: getPerson
+      tags: [persons]
+      summary: Get one person
+      responses:
+        '200': { $ref: '#/components/responses/Person' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: updatePerson
+      tags: [persons]
+      summary: Replace the editable fields of a person
+      requestBody: { $ref: '#/components/requestBodies/Person' }
+      responses:
+        '200': { $ref: '#/components/responses/Person' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deletePerson
+      tags: [persons]
+      summary: Delete a person and the address
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /api/v1/postal-codes/{code}:
+    get:
+      operationId: lookupPostalCode
+      tags: [postal-codes]
+      summary: Look a CEP up, in the cache first and in ViaCEP otherwise
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string, example: 01001-000 } }
+      responses:
+        '200':
+          description: Found
+          content: { application/json: { schema: { $ref: '#/components/schemas/Location' } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/postal-codes/resolve:
+    post:
+      operationId: resolvePostalCodes
+      tags: [postal-codes]
+      summary: Look up, in the background, every pending or failed CEP in use
+      responses:
+        '202': { $ref: '#/components/responses/JobStarted' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /api/v1/imports:
+    post:
+      operationId: importFile
+      tags: [jobs]
+      summary: Import people from a CSV, in the background
+      description: >
+        One person per line, `type;document;first name;last name;CEP`, where
+        type is 0 for individuals and 1 for companies. UTF-8 or Windows-1252,
+        up to 200 MB. A header starting with `tipo;` is skipped.
+      parameters:
+        - { name: fileName, in: query, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { text/csv: { schema: { type: string } } }
+      responses:
+        '202': { $ref: '#/components/responses/JobStarted' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+  /api/v1/imports/sample:
+    post:
+      operationId: importSample
+      tags: [jobs]
+      summary: Import the 50,000 fictional people shipped with the engine
+      responses:
+        '202': { $ref: '#/components/responses/JobStarted' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /api/v1/jobs:
+    get:
+      operationId: listJobs
+      tags: [jobs]
+      summary: List the 50 most recent jobs
+      parameters:
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/JobKind' } }
+      responses:
+        '200':
+          description: Newest first
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Job' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /api/v1/jobs/events:
+    get:
+      operationId: streamJobs
+      tags: [jobs]
+      summary: Follow job changes as Server-Sent Events
+      description: >
+        Each `jobs` event carries an array of Job. The first one has the recent
+        jobs; the others have only the jobs that changed.
+      responses:
+        '200':
+          description: Endless stream
+          content: { text/event-stream: { schema: { type: string } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /api/v1/jobs/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: getJob
+      tags: [jobs]
+      summary: Get one job
+      responses:
+        '200':
+          description: Found
+          content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/jobs/{id}/cancel:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: cancelJob
+      tags: [jobs]
+      summary: Ask a job to stop, keeping what it already saved
+      responses:
+        '202': { description: Accepted }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/jobs/{id}/errors:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: listJobErrors
+      tags: [jobs]
+      summary: List the items a job refused, 50 per page
+      parameters: [{ $ref: '#/components/parameters/Page' }]
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageInfo'
+                  - type: object
+                    required: [items]
+                    properties: { items: { type: array, items: { $ref: '#/components/schemas/JobError' } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/jobs/{id}/errors.csv:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: exportJobErrors
+      tags: [jobs]
+      summary: Download every refused item as CSV
+      responses:
+        '200':
+          description: The report
+          content: { text/csv: { schema: { type: string } } }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /api/v1/stats:
+    get:
+      operationId: stats
+      tags: [persons]
+      summary: Count people by type, by CEP status and by state
+      responses:
+        '200':
+          description: The totals
+          content: { application/json: { schema: { $ref: '#/components/schemas/Stats' } } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /api/v1/database:
+    get:
+      operationId: database
+      tags: [database]
+      summary: Tell where the database is and its size in bytes
+      responses:
+        '200':
+          description: Location and size
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path, size]
+                properties: { path: { type: string }, size: { type: integer } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /api/v1/database/backup:
+    post:
+      operationId: backup
+      tags: [database]
+      summary: Write a consistent copy of the database
+      description: Reserved for the main process of the desktop application, which does not forward it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties: { path: { type: string, description: Absolute path of the new file } }
+      responses:
+        '204': { description: Written }
+        '400': { $ref: '#/components/responses/Problem' }
+
+components:
+  securitySchemes:
+    token: { type: http, scheme: bearer }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+  requestBodies:
+    Person:
+      required: true
+      content: { application/json: { schema: { $ref: '#/components/schemas/PersonInput' } } }
+  responses:
+    Person:
+      description: The person
+      content: { application/json: { schema: { $ref: '#/components/schemas/Person' } } }
+    JobStarted:
+      description: The job started
+      content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } }
+    Problem:
+      description: An RFC 9457 problem
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+  schemas:
+    PersonType: { type: string, enum: [individual, company] }
+    PostalCodeStatus:
+      type: string
+      enum: [pending, resolved, not_found, failed]
+      description: Only `pending` and `failed` are looked up again.
+    JobKind: { type: string, enum: [import, postal_codes] }
+    PersonInput:
+      type: object
+      required: [type, document, firstName, lastName, address]
+      properties:
+        type: { $ref: '#/components/schemas/PersonType' }
+        document: { type: string, description: 'CPF or CNPJ, numeric or alphanumeric, with or without punctuation' }
+        firstName: { type: string, maxLength: 100 }
+        lastName: { type: string, maxLength: 100 }
+        registeredOn: { type: string, format: date, description: Today when omitted }
+        address:
+          type: object
+          required: [postalCode]
+          properties:
+            postalCode: { type: string, example: 01001-000 }
+            number: { type: string }
+            complement: { type: string }
+            street: { type: string, description: Shown only when the CEP has no street }
+            district: { type: string, description: Shown only when the CEP has no district }
+    Location:
+      type: object
+      required: [state, city, district, street]
+      properties:
+        state: { type: string }
+        city: { type: string }
+        district: { type: string }
+        street: { type: string }
+    Person:
+      type: object
+      required: [id, type, document, firstName, lastName, registeredOn, address]
+      properties:
+        id: { type: integer }
+        type: { $ref: '#/components/schemas/PersonType' }
+        document: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        registeredOn: { type: string, format: date }
+        address:
+          allOf:
+            - $ref: '#/components/schemas/Location'
+            - type: object
+              required: [postalCode, number, complement, status]
+              properties:
+                postalCode: { type: string }
+                number: { type: string }
+                complement: { type: string }
+                status: { $ref: '#/components/schemas/PostalCodeStatus' }
+    PageInfo:
+      type: object
+      required: [page, pageSize, total]
+      properties:
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+    Job:
+      type: object
+      required: [id, kind, label, status, total, processed, succeeded, rejected, message, startedAt, finishedAt]
+      properties:
+        id: { type: integer }
+        kind: { $ref: '#/components/schemas/JobKind' }
+        label: { type: string }
+        status: { type: string, enum: [running, completed, cancelled, interrupted, failed] }
+        total: { type: integer }
+        processed: { type: integer }
+        succeeded: { type: integer }
+        rejected: { type: integer }
+        message: { type: string, description: 'Why the job failed, in Portuguese' }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+    JobError:
+      type: object
+      required: [value, reason]
+      properties:
+        line: { type: integer }
+        value: { type: string }
+        reason: { type: string }
+    Stats:
+      type: object
+      required: [total, individuals, companies, byStatus, byState]
+      properties:
+        total: { type: integer }
+        individuals: { type: integer }
+        companies: { type: integer }
+        byStatus:
+          type: object
+          propertyNames: { $ref: '#/components/schemas/PostalCodeStatus' }
+          additionalProperties: { type: integer }
+        byState:
+          type: array
+          items:
+            type: object
+            required: [state, count]
+            properties: { state: { type: string }, count: { type: integer } }
+    Problem:
+      type: object
+      required: [status, title]
+      properties:
+        status: { type: integer }
+        title: { type: string }
+        fields:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties: { field: { type: string }, message: { type: string } }
