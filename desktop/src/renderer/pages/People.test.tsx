@@ -1,0 +1,117 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, test } from 'vitest';
+import type { PersonInput } from '../api/types';
+import { fakeEngine, person, renderPage } from '../test-engine';
+import { People } from './People';
+
+const listing = (...items: ReturnType<typeof person>[]) => ({
+  body: { items, page: 1, pageSize: 25, total: items.length },
+});
+const stats = () => ({ body: { byState: [{ state: 'SP', count: 1 }] } });
+
+test('searches after a pause and keeps the other filters', async () => {
+  const searches: string[] = [];
+  fakeEngine({
+    'GET /stats': stats,
+    'GET /persons': ({ search }) => {
+      searches.push(search.toString());
+      return listing(person());
+    },
+  });
+  renderPage(<People />, '/pessoas?type=individual&page=3');
+  await screen.findByText('529.982.247-25');
+
+  await userEvent.type(screen.getByRole('searchbox'), 'joao');
+  await waitFor(() => expect(searches).toHaveLength(2));
+
+  // One request for the whole word, back on the first page.
+  expect(searches).toEqual(['type=individual&page=3', 'type=individual&search=joao']);
+});
+
+test('clearing the filters also clears the search box', async () => {
+  fakeEngine({ 'GET /stats': stats, 'GET /persons': () => listing() });
+  renderPage(<People />, '/pessoas?search=abc');
+  await screen.findByText('Nenhuma pessoa corresponde aos filtros.');
+
+  await userEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+
+  expect(screen.getByRole('searchbox')).toHaveValue('');
+  expect(await screen.findByText('Nenhuma pessoa cadastrada ainda.')).toBeVisible();
+});
+
+test('registers a person with the address found by the CEP', async () => {
+  let sent: PersonInput | undefined;
+  fakeEngine({
+    'GET /stats': stats,
+    'GET /persons': () => listing(),
+    'GET /postal-codes/01001000': () => ({
+      body: { city: 'São Paulo', state: 'SP', street: 'Praça da Sé', district: 'Sé' },
+    }),
+    'POST /persons': ({ body }) => {
+      sent = body as PersonInput;
+      return { status: 201, body: person() };
+    },
+  });
+  renderPage(<People />);
+  await userEvent.click(screen.getByRole('button', { name: 'Nova pessoa' }));
+
+  await userEvent.type(screen.getByLabelText('CPF'), '52998224725');
+  await userEvent.type(screen.getByLabelText('Primeiro nome'), 'João');
+  await userEvent.type(screen.getByLabelText('Segundo nome'), 'Silva');
+  await userEvent.type(screen.getByLabelText('CEP'), '01001000');
+  expect(await screen.findByText('São Paulo/SP')).toBeVisible();
+  expect(screen.getByLabelText('Logradouro')).toHaveValue('Praça da Sé');
+  expect(screen.getByLabelText('Logradouro')).toHaveAttribute('readonly');
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+  expect(await screen.findByText('Pessoa cadastrada.')).toBeVisible();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(sent).toMatchObject({ type: 'individual', firstName: 'João', address: { street: '' } });
+});
+
+test('a CEP lookup that fails does not prevent saving', async () => {
+  fakeEngine({
+    'GET /stats': stats,
+    'GET /persons': () => listing(person()),
+    'GET /postal-codes/01001000': () => ({ status: 502, body: { title: 'O ViaCEP não respondeu.' } }),
+    'PUT /persons/1': () => ({ body: person() }),
+  });
+  renderPage(<People />);
+  await userEvent.click(await screen.findByRole('button', { name: 'João Silva' }));
+  expect(await screen.findByText('O ViaCEP não respondeu.')).toBeVisible();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  expect(await screen.findByText('Alterações salvas.')).toBeVisible();
+});
+
+test('shows each problem next to its field', async () => {
+  fakeEngine({
+    'GET /stats': stats,
+    'GET /persons': () => listing(),
+    'POST /persons': () => ({
+      status: 422,
+      body: { title: 'Revise os campos.', fields: [{ field: 'document', message: 'CPF inválido.' }] },
+    }),
+  });
+  renderPage(<People />, '/pessoas?nova=1');
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+  await waitFor(() => expect(screen.getByLabelText('CPF')).toHaveAccessibleDescription('CPF inválido.'));
+  expect(screen.getByLabelText('CPF')).toBeInvalid();
+});
+
+test('asks before deleting', async () => {
+  const calls = fakeEngine({
+    'GET /stats': stats,
+    'GET /persons': () => listing(person()),
+    'DELETE /persons/1': () => ({ status: 200 }),
+  });
+  renderPage(<People />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Excluir João Silva' }));
+  expect(calls).not.toContain('DELETE /persons/1');
+
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' }));
+  expect(await screen.findByText('Pessoa excluída.')).toBeVisible();
+  expect(calls).toContain('DELETE /persons/1');
+});
