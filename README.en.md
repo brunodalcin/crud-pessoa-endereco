@@ -51,6 +51,21 @@ The main decisions, and the alternatives they ruled out, are in [docs/adr](docs/
 
 ViaCEP is simulated in all of them. On each push, GitHub Actions runs everything, builds the installer, installs the application on Windows, repeats the tests on it and looks one postal code up in the real ViaCEP.
 
+## Performance
+
+From sending the file to the end of the import, with every line valid. Median of three runs:
+
+| CSV lines | Time |
+| --- | --- |
+| 1,000 | 0.1 s |
+| 10,000 | 0.3 s |
+| 50,000 | 1.5 s |
+| 100,000 | 3.0 s |
+
+With 161,000 people in the database, searching by CPF took 63 ms (median). Measured on a 4-core Linux cloud machine; run `npm run test:qa` to measure on yours.
+
+![An import in progress](docs/images/importing.png)
+
 ## Out of scope
 
 Login, more than one address per person, and synchronization between computers. The data belongs to whoever uses the computer, and the database is not encrypted.
