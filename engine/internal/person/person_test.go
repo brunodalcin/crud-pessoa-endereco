@@ -42,6 +42,7 @@ func TestNormalizeReportsTheInvalidField(t *testing.T) {
 		"blank first name":    {func(in *Input) { in.FirstName = "  " }, "firstName"},
 		"long last name":      {func(in *Input) { in.LastName = strings.Repeat("ã", 101) }, "lastName"},
 		"impossible date":     {func(in *Input) { in.RegisteredOn = "2026-02-30" }, "registeredOn"},
+		"future date":         {func(in *Input) { in.RegisteredOn = "2026-02-01" }, "registeredOn"},
 		"short CEP":           {func(in *Input) { in.Address.PostalCode = "1001000" }, "address.postalCode"},
 		"long address number": {func(in *Input) { in.Address.Number = strings.Repeat("9", 101) }, "address.number"},
 	}

@@ -18,6 +18,8 @@ const places: Record<string, [city: string, state: string]> = {
   '90010150': ['Porto Alegre', 'RS'],
 };
 
+const installed = process.env.CADASTRO_EXECUTABLE;
+
 interface Fixtures {
   viaCep: string;
   dataDir: string;
@@ -51,8 +53,10 @@ export const test = base.extend<Fixtures>({
     const apps: ElectronApplication[] = [];
     await use(async () => {
       const app = await _electron.launch({
+        // The installed application when its path is given, or else the local build.
+        ...(installed && { executablePath: installed }),
         // The sandbox of Chromium does not run as root, as in most containers.
-        args: ['.', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])],
+        args: [...(installed ? [] : ['.']), ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])],
         env: { ...(process.env as Record<string, string>), CADASTRO_DATA_DIR: dataDir, CADASTRO_VIACEP_URL: viaCep },
       });
       apps.push(app);

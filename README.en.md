@@ -49,7 +49,7 @@ The main decisions, and the alternatives they ruled out, are in [docs/adr](docs/
 - `npm run test:e2e` in `desktop`: opens the real application and goes through registration, import, postal code lookup, backup and restore.
 - `npm run test:qa` in `desktop`: acceptance and small stress run with screenshots. The report goes to `desktop/qa-report/index.html`.
 
-ViaCEP is simulated in all of them. GitHub Actions runs everything on each push and builds the installer.
+ViaCEP is simulated in all of them. On each push, GitHub Actions runs everything, builds the installer, installs the application on Windows, repeats the tests on it and looks one postal code up in the real ViaCEP.
 
 ## Out of scope
 

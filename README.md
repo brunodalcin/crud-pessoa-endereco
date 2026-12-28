@@ -21,6 +21,8 @@ A interface é feita em **Electron, React e TypeScript**. As regras, o banco e a
 | ![Painel](docs/images/dashboard.png) | ![Relatório](docs/images/report.png) |
 | **Cadastro** | **Tema escuro** |
 | ![Cadastro](docs/images/form.png) | ![Tema escuro](docs/images/dashboard-dark.png) |
+| **Importação em andamento** | **Busca entre 50 mil pessoas** |
+| ![Importação em andamento](docs/images/importing.png) | ![Busca](docs/images/search.png) |
 
 ## Como experimentar
 
@@ -95,7 +97,24 @@ npm run test:qa
 
 O relatório, com prints e medições, fica em `desktop/qa-report/index.html`. Cada teste usa um banco temporário, então os seus dados não são tocados. O ViaCEP é simulado; para incluir uma consulta ao serviço real, defina `QA_VIACEP_REAL=1`.
 
-Os testes do motor passam pela API HTTP e por um SQLite reais. Os de ponta a ponta abrem o Electron e percorrem cadastro, importação, consulta de CEPs, backup e restauração. O ViaCEP é simulado em todos, para que não dependam da internet. O GitHub Actions roda tudo a cada push e gera o instalador.
+Os testes do motor passam pela API HTTP e por um SQLite reais. Os de ponta a ponta abrem o Electron e percorrem cadastro, importação, consulta de CEPs, backup e restauração. O ViaCEP é simulado, para que não dependam da internet. A cada push, o GitHub Actions roda tudo, gera o instalador, instala o aplicativo no Windows, repete os testes nele e consulta um CEP no ViaCEP real.
+
+## Desempenho
+
+Tempo entre enviar o arquivo e o fim da importação, com todas as linhas válidas. É a mediana de três rodadas:
+
+| Linhas do CSV | Tempo |
+| --- | --- |
+| 1.000 | 0,1 s |
+| 10.000 | 0,3 s |
+| 50.000 | 1,5 s |
+| 100.000 | 3,0 s |
+
+Com 161 mil pessoas no banco, a busca por CPF respondeu em 63 ms (mediana).
+
+No teste de stress, 2.000 cadastros enviados com 32 requisições simultâneas foram todos gravados. De 100 tentativas simultâneas de cadastrar o mesmo CPF, só uma foi aceita. Derrubar o aplicativo durante uma importação não corrompeu o banco.
+
+As medições são de uma máquina Linux na nuvem com 4 núcleos, então os tempos no seu computador serão outros. Para medir nele, rode `npm run test:qa`.
 
 ## Formato do CSV
 

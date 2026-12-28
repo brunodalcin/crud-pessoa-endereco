@@ -70,6 +70,46 @@ test('registers a person with the address found by the CEP', async () => {
   expect(sent).toMatchObject({ type: 'individual', firstName: 'João', address: { street: '' } });
 });
 
+test('a double click saves only once', async () => {
+  let saved = 0;
+  fakeEngine({
+    'GET /stats': stats,
+    'GET /persons': () => listing(),
+    'POST /persons': () => (++saved === 1 ? { status: 201, body: person() } : { status: 409, body: { title: 'Repetido.' } }),
+  });
+  renderPage(<People />, '/pessoas?nova=1');
+
+  await userEvent.dblClick(screen.getByRole('button', { name: 'Salvar' }));
+
+  expect(await screen.findByText('Pessoa cadastrada.')).toBeVisible();
+  expect(saved).toBe(1);
+});
+
+test('changing the CEP drops the street of the previous one', async () => {
+  const saved = person();
+  fakeEngine({
+    'GET /stats': stats,
+    'GET /persons': () => listing({ ...saved, address: { ...saved.address, street: 'Praça da Sé', district: 'Sé' } }),
+    'GET /postal-codes/01001000': () => ({
+      body: { city: 'São Paulo', state: 'SP', street: 'Praça da Sé', district: 'Sé' },
+    }),
+    'GET /postal-codes/37795000': () => ({ body: { city: 'Andradas', state: 'MG', street: '', district: '' } }),
+  });
+  renderPage(<People />);
+  await userEvent.click(await screen.findByRole('button', { name: 'João Silva' }));
+  const postalCode = screen.getByLabelText('CEP');
+
+  await userEvent.clear(postalCode);
+  await userEvent.type(postalCode, '37795000');
+  expect(await screen.findByText('Andradas/MG')).toBeVisible();
+  expect(screen.getByLabelText('Logradouro')).toHaveValue('');
+  expect(screen.getByLabelText('Bairro')).toHaveValue('');
+
+  await userEvent.clear(postalCode);
+  await userEvent.type(postalCode, '01001000');
+  expect(screen.getByLabelText('Logradouro')).toHaveValue('Praça da Sé');
+});
+
 test('a CEP lookup that fails does not prevent saving', async () => {
   fakeEngine({
     'GET /stats': stats,

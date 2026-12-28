@@ -25,11 +25,18 @@ export async function request<T = undefined>(path: string, options: RequestOptio
     method,
     signal: signal ?? null,
     headers: body === undefined || isFile ? {} : { 'Content-Type': 'application/json' },
-    body: body === undefined ? null : isFile ? body : JSON.stringify(body),
+    body: encode(body),
   });
   if (!response.ok) throw await toApiError(response);
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+function encode(body: unknown): BodyInit | null {
+  if (body === undefined) return null;
+  // Electron fails to forward an empty Blob, and no body means the same.
+  if (body instanceof Blob) return body.size > 0 ? body : null;
+  return JSON.stringify(body);
 }
 
 export function url(path: string): string {

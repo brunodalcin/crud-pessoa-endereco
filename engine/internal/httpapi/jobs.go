@@ -50,7 +50,7 @@ func (s *Server) importSample(w http.ResponseWriter, r *http.Request) error {
 // startImport copies the content to disk first, because the import outlives
 // the request that carries it.
 func (s *Server) startImport(w http.ResponseWriter, r *http.Request, name string, content io.Reader) (err error) {
-	file, err := os.CreateTemp("", "cadastro-local-*.csv")
+	file, err := importer.CreateCopy(s.DB.Path)
 	if err != nil {
 		return fmt.Errorf("create import file: %w", err)
 	}

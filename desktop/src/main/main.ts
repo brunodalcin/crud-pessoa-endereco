@@ -32,7 +32,9 @@ if (app.requestSingleInstanceLock()) {
     const running = engine;
     engine = undefined;
     event.preventDefault();
-    void running.stop().finally(() => app.quit());
+    // Quitting again while this event is being emitted would be ignored, and
+    // stop() ends at once when the engine has crashed.
+    void running.stop().finally(() => setImmediate(() => app.quit()));
   });
   void app.whenReady().then(main).catch(fatal);
 } else {

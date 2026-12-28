@@ -80,3 +80,32 @@ jobs:
           name: windows-installer
           path: desktop/release/*.exe
           if-no-files-found: error
+      # What people download has to work too, not only what was just built.
+      - name: Install
+        shell: pwsh
+        run: |
+          $setup = Get-Item release/*Setup*.exe
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $app = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Cadastro Local.exe' | Select-Object -First 1
+          if (-not $app) { throw 'The application was not installed.' }
+          "CADASTRO_EXECUTABLE=$($app.FullName)" >> $env:GITHUB_ENV
+      - name: Test the installed application
+        run: npx playwright test
+      - name: Test against the real ViaCEP
+        # An outage of a public service is not a defect of this project.
+        continue-on-error: true
+        run: npx playwright test live --output live-results
+        env:
+          CADASTRO_LIVE_VIACEP: 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: live-results
+          path: desktop/live-results
+          if-no-files-found: ignore
+      - name: Uninstall
+        shell: pwsh
+        run: |
+          $folder = Split-Path $env:CADASTRO_EXECUTABLE
+          Start-Process (Get-Item "$folder/Uninstall*.exe").FullName -ArgumentList '/S' -Wait
+          for ($i = 0; (Test-Path $env:CADASTRO_EXECUTABLE) -and $i -lt 30; $i++) { Start-Sleep 1 }
+          if (Test-Path $env:CADASTRO_EXECUTABLE) { throw 'The application is still installed.' }

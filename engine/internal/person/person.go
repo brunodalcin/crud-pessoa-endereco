@@ -132,6 +132,8 @@ func (in Input) Normalize(today time.Time) (Input, error) {
 		in.RegisteredOn = today.Format(dateLayout)
 	} else if _, err := time.Parse(dateLayout, in.RegisteredOn); err != nil {
 		reject("registeredOn", "Data de registro inválida.")
+	} else if in.RegisteredOn > today.Format(dateLayout) { // the layout sorts as text
+		reject("registeredOn", "Data de registro não pode ser no futuro.")
 	}
 
 	if code, ok := cep.Normalize(in.Address.PostalCode); ok {

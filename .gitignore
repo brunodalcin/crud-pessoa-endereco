@@ -4,6 +4,7 @@ out/
 release/
 coverage/
 test-results/
+live-results/
 playwright-report/
 qa-report/
 *.db

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
@@ -71,6 +72,13 @@ test('imports a file chosen by the user', async ({ launch, dataDir }) => {
   await page.getByLabel('Arquivo CSV').setInputFiles(file);
   await page.getByRole('link', { name: 'people.csv' }).click();
   await expect(page.getByRole('row', { name: '2 123 CPF inválido.' })).toBeVisible();
+
+  const empty = path.join(dataDir, 'empty.csv');
+  await writeFile(empty, '');
+  await go(page, 'Importações');
+  await page.getByLabel('Arquivo CSV').setInputFiles(empty);
+  await page.getByRole('link', { name: 'empty.csv' }).click();
+  await expect(page.getByText('O arquivo não tem registros para importar.')).toBeVisible();
 });
 
 test('restores a backup, and survives an invalid one', async ({ launch, dataDir }) => {
@@ -88,10 +96,10 @@ test('restores a backup, and survives an invalid one', async ({ launch, dataDir 
     await page.getByRole('button', { name: 'Escolher backup' }).click();
   };
   const invalid = path.join(dataDir, 'invalid.db');
-  await writeFile(invalid, 'this is not a database, just some text that is long enough');
+  await writeFile(invalid, '');
   await answerDialogs(app, invalid);
   await restore();
-  await expect(page.getByText('Não foi possível concluir a operação.')).toBeVisible();
+  await expect(page.getByText('Não foi possível restaurar este arquivo.')).toBeVisible();
   await go(page, 'Pessoas');
   await expect(page.getByRole('button', { name: 'Maria Silva', exact: true })).toBeVisible();
 
@@ -122,3 +130,25 @@ test('closing the window while it is still loading ends the application', async 
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
   await ended;
 });
+
+test('ends, after a warning, when the engine crashes', async ({ launch, dataDir }) => {
+  const { app } = await launch();
+  const ended = new Promise((resolve) => app.process().once('exit', resolve));
+  await app.evaluate(({ dialog }) => {
+    dialog.showErrorBox = () => undefined;
+  });
+  killEngine(dataDir);
+  await ended;
+  // The next launch only opens a window if the previous one is really gone.
+  await expect((await launch()).page.getByText('Nenhuma pessoa cadastrada')).toBeVisible();
+});
+
+function killEngine(dataDir: string) {
+  if (process.platform === 'win32') {
+    const filter = `$_.Name -eq 'engine.exe' -and $_.CommandLine -like '*${path.basename(dataDir)}*'`;
+    const script = `Get-CimInstance Win32_Process | Where-Object { ${filter} } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`;
+    execFileSync('powershell', ['-NoProfile', '-Command', script]);
+  } else {
+    execFileSync('pkill', ['-9', '-f', `engine -database ${dataDir}`]);
+  }
+}
