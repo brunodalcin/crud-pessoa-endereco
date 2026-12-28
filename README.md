@@ -86,6 +86,15 @@ cd desktop
 npm run test:e2e
 ```
 
+Há também uma rotina de homologação, que abre o aplicativo real, percorre as telas, tenta cadastros diferentes e faz um pequeno teste de stress:
+
+```bash
+cd desktop
+npm run test:qa
+```
+
+O relatório, com prints e medições, fica em `desktop/qa-report/index.html`. Cada teste usa um banco temporário, então os seus dados não são tocados. O ViaCEP é simulado; para incluir uma consulta ao serviço real, defina `QA_VIACEP_REAL=1`.
+
 Os testes do motor passam pela API HTTP e por um SQLite reais. Os de ponta a ponta abrem o Electron e percorrem cadastro, importação, consulta de CEPs, backup e restauração. O ViaCEP é simulado em todos, para que não dependam da internet. O GitHub Actions roda tudo a cada push e gera o instalador.
 
 ## Formato do CSV

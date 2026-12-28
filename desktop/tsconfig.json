@@ -14,5 +14,5 @@
     "noEmit": true,
     "types": ["node", "vite/client", "@testing-library/jest-dom"]
   },
-  "include": ["src", "e2e", "*.config.ts"]
+  "include": ["src", "e2e", "qa", "*.config.ts"]
 }

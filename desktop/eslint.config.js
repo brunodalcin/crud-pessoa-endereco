@@ -3,7 +3,7 @@ import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  { ignores: ['dist', 'release', 'test-results', 'scripts'] },
+  { ignores: ['dist', 'release', 'test-results', 'qa-report', 'scripts'] },
   ...tseslint.configs.strictTypeChecked,
   reactHooks.configs.flat.recommended,
   {
@@ -14,6 +14,8 @@ export default defineConfig(
       '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: { attributes: false } }],
     },
   },
+  // A missing reply must fail the test anyway.
+  { files: ['qa/**'], rules: { '@typescript-eslint/no-non-null-assertion': 'off' } },
   // Playwright fixtures receive a function that happens to be called "use".
-  { files: ['e2e/**'], rules: { 'react-hooks/rules-of-hooks': 'off' } },
+  { files: ['e2e/**', 'qa/**'], rules: { 'react-hooks/rules-of-hooks': 'off' } },
 );

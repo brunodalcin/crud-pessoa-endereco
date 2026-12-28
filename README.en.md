@@ -47,6 +47,7 @@ The main decisions, and the alternatives they ruled out, are in [docs/adr](docs/
 - `go test ./...` in `engine`: rules, plus the whole API over real HTTP and a real SQLite file.
 - `npm test` in `desktop`: React pages and the restore procedure.
 - `npm run test:e2e` in `desktop`: opens the real application and goes through registration, import, postal code lookup, backup and restore.
+- `npm run test:qa` in `desktop`: acceptance and small stress run with screenshots. The report goes to `desktop/qa-report/index.html`.
 
 ViaCEP is simulated in all of them. GitHub Actions runs everything on each push and builds the installer.
 

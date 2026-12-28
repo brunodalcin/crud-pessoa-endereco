@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
+    "test:qa": "npm run build && playwright test --config playwright.qa.config.ts",
     "package": "npm run build && electron-builder --publish never"
   },
   "devDependencies": {

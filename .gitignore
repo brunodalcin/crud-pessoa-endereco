@@ -5,6 +5,7 @@ release/
 coverage/
 test-results/
 playwright-report/
+qa-report/
 *.db
 *.db-wal
 *.db-shm
