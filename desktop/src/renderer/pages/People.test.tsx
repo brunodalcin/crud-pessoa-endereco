@@ -70,6 +70,37 @@ test('registers a person with the address found by the CEP', async () => {
   expect(sent).toMatchObject({ type: 'individual', firstName: 'João', address: { street: '' } });
 });
 
+test('sends the document and the CEP that are on the screen', async () => {
+  const sent: PersonInput[] = [];
+  fakeEngine({
+    'GET /stats': stats,
+    'GET /persons': () => listing(),
+    'GET /postal-codes/01001000': () => ({
+      body: { city: 'São Paulo', state: 'SP', street: 'Praça da Sé', district: 'Sé' },
+    }),
+    'POST /persons': ({ body }) => {
+      sent.push(body as PersonInput);
+      return { status: 422, body: { title: 'Revise os campos.', fields: [] } };
+    },
+  });
+  renderPage(<People />, '/pessoas?nova=1');
+
+  await userEvent.type(screen.getByLabelText('CPF'), '52998224725' + '9a');
+  await userEvent.type(screen.getByLabelText('CEP'), '01001000' + '9');
+  expect(screen.getByLabelText('CPF')).toHaveValue('529.982.247-25');
+  expect(await screen.findByText('São Paulo/SP')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({ document: '529.982.247-25', address: { postalCode: '01001-000' } });
+
+  // Pasted before choosing the type, which must not cut it short.
+  await userEvent.clear(screen.getByLabelText('CPF'));
+  await userEvent.click(screen.getByLabelText('CPF'));
+  await userEvent.paste('12ABC34501DE35');
+  await userEvent.click(screen.getByLabelText('Jurídica'));
+  expect(screen.getByLabelText('CNPJ')).toHaveValue('12.ABC.345/01DE-35');
+});
+
 test('a double click saves only once', async () => {
   let saved = 0;
   fakeEngine({

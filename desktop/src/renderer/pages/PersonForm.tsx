@@ -72,8 +72,11 @@ export function PersonForm({ person, onClose }: PersonFormProps) {
     event.preventDefault();
     if (submitting.current) return;
     submitting.current = true;
+    // The mask hides what does not fit, so send what is on the screen. The rest
+    // is kept until then: a CNPJ pasted as a CPF survives the change of type.
+    const shown = { ...input, document: formatDocument(input.document, input.type) };
     save.mutate(
-      { id: person?.id, input },
+      { id: person?.id, input: shown },
       {
         onSuccess: () => {
           toast.success(person ? 'Alterações salvas.' : 'Pessoa cadastrada.');
@@ -138,7 +141,7 @@ export function PersonForm({ person, onClose }: PersonFormProps) {
               {...props}
               inputMode="numeric"
               value={formatPostalCode(input.address.postalCode)}
-              onChange={(e) => changePostalCode(e.target.value)}
+              onChange={(e) => changePostalCode(formatPostalCode(e.target.value))}
             />
           )}
         </Field>
