@@ -31,6 +31,7 @@ const cases: Case[] = [
   { name: 'CEP com hífen', document: cpf(17), postalCode: '20040-002' },
   { name: 'CEP incompleto', document: cpf(18), postalCode: '0100100', error: 'CEP inválido' },
   { name: 'CEP que não existe', document: cpf(19), postalCode: '99999999', shot: true },
+  { name: 'Data no futuro', document: cpf(21), date: '2999-12-31', error: 'não pode ser no futuro' },
   { name: 'Data em ano bissexto', document: cpf(20), date: '2024-02-29' },
 ];
 

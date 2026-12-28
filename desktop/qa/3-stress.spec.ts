@@ -109,7 +109,6 @@ test.describe('3. Stress', () => {
   test('valores estranhos que o sistema aceita', async ({ launch, evidence }) => {
     const { page } = await launch();
     const odd: [string, Record<string, unknown>][] = [
-      ['Data de registro no futuro (31/12/2999)', { registeredOn: '2999-12-31' }],
       ['Data de registro no ano 1', { registeredOn: '0001-01-01' }],
       ['Nome feito só de caractere invisível', { firstName: '\u200B' }],
       ['Nome só com pontuação', { firstName: '.' }],
@@ -158,6 +157,33 @@ test.describe('3. Stress', () => {
     // The dashboard must catch up by itself, without reopening the application.
     await expect(page.getByRole('link', { name: (job.succeeded + 200).toLocaleString('pt-BR') }).first()).toBeVisible();
     await evidence.shot(page, 'Painel após a importação');
+    await go(page, 'Pessoas');
+    await page.getByLabel('Buscar por nome ou documento').fill('jose silva');
+    await expect(page.getByRole('button', { name: 'José Silva', exact: true }).first()).toBeVisible();
+    await evidence.shot(page, 'Busca entre as 50 mil pessoas');
+  });
+
+  test('mede o tempo de importação por tamanho de arquivo', async ({ launch, evidence }) => {
+    const { page } = await launch();
+    const rows: (string | number)[][] = [];
+    let next = 0;
+    for (const lines of [1_000, 10_000, 50_000, 100_000]) {
+      const csv = Array.from({ length: lines }, () => `0;${cpf(next++)};Maria;Souza;${knownPostalCodes[next % 10]}`).join('\n');
+      const start = performance.now();
+      const [started] = await calls(page, [{ method: 'POST', path: '/imports?fileName=medida.csv', body: csv }], 1);
+      const { id } = JSON.parse(started!.body) as Job;
+      let job: Job;
+      do {
+        await page.waitForTimeout(20);
+        job = await read<Job>(page, `/jobs/${id}`);
+      } while (job.status === 'running');
+      const seconds = (performance.now() - start) / 1000;
+      expect(job).toMatchObject({ status: 'completed', succeeded: lines, rejected: 0 });
+      rows.push([lines.toLocaleString('pt-BR'), `${seconds.toFixed(1)} s`, Math.round(lines / seconds).toLocaleString('pt-BR')]);
+    }
+    const search = await calls(page, Array.from({ length: 50 }, (_, i) => ({ path: `/persons?search=${cpf(i * 3_000)}` })), 1);
+    evidence.note(`Busca por CPF com ${next.toLocaleString('pt-BR')} pessoas no banco: ${latency(search).join(', ')} (mediana, P95, pior).`);
+    await evidence.table({ title: 'Do envio do arquivo ao fim da importação', columns: ['Linhas', 'Tempo', 'Linhas por segundo'], rows });
   });
 
   test('queda no meio da importação não corrompe o banco', async ({ launch, evidence }) => {
