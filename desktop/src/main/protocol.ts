@@ -22,6 +22,13 @@ const API_PREFIX = '/api/v1/';
 /** Writes to any path it is given, so only the main process may call it. */
 export const BACKUP_PATH = `${API_PREFIX}database/backup`;
 
+/**
+ * API paths made only of plain segments. The engine decodes and cleans paths
+ * before routing, so "%62ackup" or a double slash would name the backup route
+ * without being equal to it. No route of the interface needs either.
+ */
+const PLAIN_PATH = /^(\/[\w.-]+)+$/;
+
 /** Must run before the application is ready. */
 export function registerScheme(): void {
   protocol.registerSchemesAsPrivileged([
@@ -43,7 +50,7 @@ export function serveApp(rendererDir: string, currentEngine: () => Engine | unde
 }
 
 async function forward(request: Request, url: URL, engine: Engine | undefined): Promise<Response> {
-  if (url.pathname === BACKUP_PATH) return new Response(null, { status: 403 });
+  if (!PLAIN_PATH.test(url.pathname) || url.pathname === BACKUP_PATH) return new Response(null, { status: 403 });
   const offline = () => Response.json({ title: 'O motor do aplicativo não está respondendo.' }, { status: 503 });
   if (!engine) return offline();
 

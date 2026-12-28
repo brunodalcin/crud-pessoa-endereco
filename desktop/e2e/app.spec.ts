@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
@@ -111,17 +112,25 @@ test('restores a backup, and survives an invalid one', async ({ launch, dataDir 
   await expect(page.getByRole('button', { name: 'Maria Silva', exact: true })).toBeHidden();
 });
 
-test('the page has no access to Node.js, to the outside or to the backup route', async ({ launch }) => {
+test('the page has no access to Node.js, to the outside or to the backup route', async ({ launch, dataDir }) => {
   const { page } = await launch();
-  const result = await page.evaluate(async () => ({
+  const stolen = path.join(dataDir, 'stolen.db');
+  const result = await page.evaluate(async (file) => ({
     node: typeof (globalThis as { require?: unknown }).require,
     outside: await fetch('https://example.com').then(
       () => 'allowed',
       () => 'blocked',
     ),
-    backup: (await fetch('/api/v1/database/backup', { method: 'POST', body: '{"path":"/tmp/x.db"}' })).status,
-  }));
-  expect(result).toEqual({ node: 'undefined', outside: 'blocked', backup: 403 });
+    // The engine decodes the path and cleans it, so these all name the same route.
+    backup: await Promise.all(
+      ['database/backup', 'database/%62ackup', '%64atabase/backup', 'database//backup'].map(async (route) => {
+        const response = await fetch(`/api/v1/${route}`, { method: 'POST', body: JSON.stringify({ path: file }) });
+        return response.status;
+      }),
+    ),
+  }), stolen);
+  expect(result).toEqual({ node: 'undefined', outside: 'blocked', backup: [403, 403, 403, 403] });
+  expect(existsSync(stolen)).toBe(false);
 });
 
 test('closing the window while it is still loading ends the application', async ({ launch }) => {
