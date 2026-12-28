@@ -86,7 +86,7 @@ cd desktop
 npm run test:e2e
 ```
 
-Os testes do motor passam pela API HTTP e por um SQLite reais. Os de ponta a ponta abrem o Electron e percorrem cadastro, importação, consulta de CEPs, backup e restauração. O ViaCEP é simulado em todos, para que não dependam da internet. O GitHub Actions roda tudo a cada push e gera o instalador.
+Os testes do motor passam pela API HTTP e por um SQLite reais. Os de ponta a ponta abrem o Electron e percorrem cadastro, importação, consulta de CEPs, backup e restauração. O ViaCEP é simulado, para que não dependam da internet. A cada push, o GitHub Actions roda tudo, gera o instalador, instala o aplicativo no Windows, repete os testes nele e consulta um CEP no ViaCEP real.
 
 ## Formato do CSV
 
