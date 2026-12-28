@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -34,6 +35,28 @@ const (
 )
 
 var byteOrderMark = []byte("\uFEFF")
+
+// copyPattern names the copies of files being imported. They hold personal data,
+// so they stay beside the database instead of in a shared temporary folder.
+const copyPattern = "importing-*.csv"
+
+// CreateCopy creates the file that will hold the content while it is imported.
+func CreateCopy(database string) (*os.File, error) {
+	return os.CreateTemp(filepath.Dir(database), copyPattern)
+}
+
+// RemoveCopies deletes what an engine that ended abruptly left behind. It must
+// run before any import starts.
+func RemoveCopies(database string) error {
+	folder := filepath.Dir(database)
+	entries, err := os.ReadDir(folder)
+	for _, entry := range entries {
+		if match, _ := filepath.Match(copyPattern, entry.Name()); match {
+			err = errors.Join(err, os.Remove(filepath.Join(folder, entry.Name())))
+		}
+	}
+	return err
+}
 
 // File returns the task that imports the file at path and then removes it.
 func File(path string) job.Task {

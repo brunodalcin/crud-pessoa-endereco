@@ -60,19 +60,19 @@ function Database() {
   const client = useQueryClient();
   const toast = useToast();
 
-  const run = async (action: () => Promise<boolean>, message: string) => {
+  const run = async (action: () => Promise<boolean>, message: string, failure: string) => {
     setBusy(true);
     try {
       if (await action()) toast.success(message);
-    } catch (error) {
-      toast.error(error);
+    } catch {
+      toast.failure(failure);
     } finally {
       setBusy(false);
     }
   };
   const restore = async () => {
     setConfirming(false);
-    await run(() => desktop().restore(), 'Backup restaurado.');
+    await run(() => desktop().restore(), 'Backup restaurado.', 'Não foi possível restaurar este arquivo. Seus dados não mudaram.');
     await client.resetQueries(); // whatever is cached belongs to the previous database
   };
 
@@ -89,7 +89,7 @@ function Database() {
         <button type="button" onClick={() => void desktop().openDataFolder()}>
           Abrir pasta
         </button>
-        <button type="button" disabled={busy} onClick={() => void run(() => desktop().backup(), 'Backup salvo.')}>
+        <button type="button" disabled={busy} onClick={() => void run(() => desktop().backup(), 'Backup salvo.', 'Não foi possível salvar o backup neste local.')}>
           Fazer backup
         </button>
         <button type="button" disabled={busy || running} onClick={() => setConfirming(true)}>

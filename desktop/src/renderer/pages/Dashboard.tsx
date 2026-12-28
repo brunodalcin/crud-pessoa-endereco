@@ -61,7 +61,8 @@ function Total({ label, value, to }: { label: string; value: number; to: string 
 }
 
 function PostalCodes({ stats }: { stats: Stats }) {
-  const running = useJobs().data?.find((job) => job.kind === 'postal_codes' && job.status === 'running');
+  const latest = useJobs().data?.find((job) => job.kind === 'postal_codes');
+  const running = latest?.status === 'running' ? latest : undefined;
   const resolve = useResolvePostalCodes();
   const toast = useToast();
   const waiting = stats.byStatus.pending + stats.byStatus.failed;
@@ -89,6 +90,11 @@ function PostalCodes({ stats }: { stats: Stats }) {
       ) : (
         waiting > 0 && (
           <>
+            {latest?.status === 'failed' && (
+              <p className="field-error" role="alert">
+                {latest.message}
+              </p>
+            )}
             <p className="muted">Cada CEP é consultado uma única vez no ViaCEP, mesmo que se repita.</p>
             <button
               type="button"

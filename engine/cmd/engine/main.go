@@ -20,6 +20,7 @@ import (
 
 	"github.com/brunodalcin/crud-pessoa-endereco/engine/internal/cep"
 	"github.com/brunodalcin/crud-pessoa-endereco/engine/internal/httpapi"
+	"github.com/brunodalcin/crud-pessoa-endereco/engine/internal/importer"
 	"github.com/brunodalcin/crud-pessoa-endereco/engine/internal/job"
 	"github.com/brunodalcin/crud-pessoa-endereco/engine/internal/person"
 	"github.com/brunodalcin/crud-pessoa-endereco/engine/internal/storage"
@@ -57,6 +58,9 @@ func run(database, address, viaCEP, token string) error {
 		return err
 	}
 	defer db.Close()
+	if err := importer.RemoveCopies(database); err != nil {
+		slog.Warn("could not remove leftovers of an import", "error", err)
+	}
 	jobs, err := job.NewManager(ctx, db)
 	if err != nil {
 		return err

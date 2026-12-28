@@ -1,4 +1,4 @@
-import { type ReactNode, type SubmitEvent, useId, useState } from 'react';
+import { type ReactNode, type SubmitEvent, useId, useRef, useState } from 'react';
 import { ApiError } from '../api/client';
 import { usePostalCode, useSavePerson } from '../api/queries';
 import type { Person, PersonInput } from '../api/types';
@@ -49,9 +49,29 @@ export function PersonForm({ person, onClose }: PersonFormProps) {
   const setAddress = (changes: Partial<PersonInput['address']>) =>
     setInput((current) => ({ ...current, address: { ...current.address, ...changes } }));
 
+  // Until it is edited, the street on screen is the one of the saved CEP.
+  const changePostalCode = (postalCode: string) =>
+    setInput((current) => {
+      const address = { ...current.address, postalCode };
+      const saved = person?.address;
+      if (saved) {
+        const same = onlyDigits(postalCode) === saved.postalCode;
+        for (const part of ['street', 'district'] as const) {
+          if (!same && address[part] === saved[part]) address[part] = '';
+          if (same && address[part] === '') address[part] = saved[part];
+        }
+      }
+      return { ...current, address };
+    });
+
+  // A double click submits twice before the button is disabled. After a success
+  // the form closes, so only an error allows another attempt.
+  const submitting = useRef(false);
   const errors = save.error instanceof ApiError ? save.error.fields : {};
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
     save.mutate(
       { id: person?.id, input },
       {
@@ -60,6 +80,7 @@ export function PersonForm({ person, onClose }: PersonFormProps) {
           onClose();
         },
         onError: (error) => {
+          submitting.current = false;
           if (!(error instanceof ApiError) || Object.keys(error.fields).length === 0) toast.error(error);
         },
       },
@@ -117,7 +138,7 @@ export function PersonForm({ person, onClose }: PersonFormProps) {
               {...props}
               inputMode="numeric"
               value={formatPostalCode(input.address.postalCode)}
-              onChange={(e) => setAddress({ postalCode: e.target.value })}
+              onChange={(e) => changePostalCode(e.target.value)}
             />
           )}
         </Field>

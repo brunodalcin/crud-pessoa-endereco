@@ -24,6 +24,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       setToast((previous) => ({ id: (previous?.id ?? 0) + 1, message, tone }));
     return {
       success: (message) => show(message, 'good'),
+      failure: (message) => show(message, 'critical'),
       error: (error) =>
         show(error instanceof ApiError ? error.message : 'Não foi possível concluir a operação.', 'critical'),
     };

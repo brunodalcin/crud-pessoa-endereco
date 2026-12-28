@@ -1,6 +1,10 @@
-import { copyFile, rename, rm } from 'node:fs/promises';
+import { copyFile, open, rename, rm } from 'node:fs/promises';
 
 const SIDE_FILES = ['-wal', '-shm'];
+
+/** Where SQLite keeps the number that the engine marks its files with ("CADL"). */
+const APPLICATION_ID_OFFSET = 68;
+const APPLICATION_ID = 0x4341444c;
 
 /**
  * Replaces the database with a backup. `reopen` starts the engine on the new
@@ -8,6 +12,7 @@ const SIDE_FILES = ['-wal', '-shm'];
  * The engine must be stopped.
  */
 export async function replaceDatabase(database: string, backup: string, reopen: () => Promise<void>): Promise<void> {
+  await requireOurFile(backup);
   const previous = `${database}.previous`;
   const incoming = `${database}.incoming`;
   await copyFile(backup, incoming);
@@ -23,6 +28,21 @@ export async function replaceDatabase(database: string, backup: string, reopen: 
     throw error;
   }
   await removeWithSideFiles(previous);
+}
+
+/**
+ * The engine takes an empty file for a new database, so opening it would not
+ * fail: it would replace every record with nothing.
+ */
+async function requireOurFile(file: string): Promise<void> {
+  const handle = await open(file);
+  try {
+    const header = Buffer.alloc(100);
+    await handle.read(header, 0, header.length, 0);
+    if (header.readUInt32BE(APPLICATION_ID_OFFSET) !== APPLICATION_ID) throw new Error('Not a Cadastro Local backup.');
+  } finally {
+    await handle.close();
+  }
 }
 
 async function moveWithSideFiles(from: string, to: string): Promise<void> {
